@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiAML — AML Patient Assessment</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f0f4f8; min-height: 100vh; color: #1a202c; }
+
+/* LOGIN */
+#login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+.login-card { background: white; border-radius: 16px; padding: 2.5rem 2rem; width: 100%; max-width: 380px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+.login-logo { text-align: center; margin-bottom: 1.5rem; }
+.login-logo .badge { display: inline-block; background: #1a56db; color: white; font-size: 13px; font-weight: 600; padding: 4px 14px; border-radius: 20px; letter-spacing: 0.5px; margin-bottom: 10px; }
+.login-logo h1 { font-size: 22px; font-weight: 700; }
+.login-logo p { font-size: 13px; color: #6b7280; margin-top: 4px; }
+.form-group { margin-bottom: 1rem; }
+.form-group label { display: block; font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 6px; }
+.form-group input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; outline: none; font-family: inherit; }
+.form-group input:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+.btn-primary { width: 100%; padding: 11px; background: #1a56db; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.btn-primary:hover { background: #1648c7; }
+.error-msg { background: #fef2f2; border: 1px solid #fca5a5; color: #dc2626; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; display: none; }
+
+/* APP SHELL */
+#app { display: none; min-height: 100vh; }
+.header { background: white; border-bottom: 1px solid #e5e7eb; padding: 0 1.5rem; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.header-badge { background: #1a56db; color: white; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; }
+.header-title { font-size: 16px; font-weight: 600; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+.btn-green { padding: 7px 14px; border: 1px solid #059669; background: #ecfdf5; border-radius: 8px; font-size: 13px; cursor: pointer; color: #065f46; font-weight: 500; }
+.btn-green:hover { background: #d1fae5; }
+.btn-logout { padding: 7px 14px; border: 1px solid #fca5a5; background: white; border-radius: 8px; font-size: 13px; cursor: pointer; color: #dc2626; }
+.btn-logout:hover { background: #fef2f2; }
+
+.sync-status { font-size: 12px; color: #6b7280; display: flex; align-items: center; gap: 5px; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0; }
+.sync-dot.syncing { background: #f59e0b; animation: pulse 1s infinite; }
+.sync-dot.offline { background: #ef4444; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.35} }
+.setup-banner { background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+.setup-banner h3 { font-size: 14px; font-weight: 600; color: #92400e; margin-bottom: 10px; }
+.setup-url-row { display: flex; gap: 8px; align-items: center; }
+.setup-url-input { flex: 1; padding: 9px 12px; border: 1px solid #fcd34d; border-radius: 8px; font-size: 13px; outline: none; font-family: monospace; background: white; }
+.setup-url-input:focus { border-color: #f59e0b; }
+.btn-save-url { padding: 9px 18px; background: #d97706; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn-save-url:hover { background: #b45309; }
+.setup-hint { font-size: 12px; color: #78350f; margin-top: 8px; line-height: 1.7; }
+.loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.82); display: none; align-items: center; justify-content: center; z-index: 9000; flex-direction: column; gap: 12px; }
+.spinner { width: 36px; height: 36px; border: 3px solid #e5e7eb; border-top-color: #1a56db; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg);} }
+.loading-text { font-size: 14px; color: #6b7280; }
+
+
+/* TABS */
+.tabs { background: white; border-bottom: 1px solid #e5e7eb; padding: 0 1.5rem; display: flex; }
+.tab { padding: 14px 20px; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; color: #6b7280; transition: all 0.2s; }
+.tab.active { color: #1a56db; border-bottom-color: #1a56db; font-weight: 500; }
+.tab:hover:not(.active) { color: #374151; background: #f9fafb; }
+
+/* CONTENT */
+.content { padding: 1.5rem; max-width: 1200px; margin: 0 auto; }
+
+/* PATIENT SEARCH */
+.patient-search-card { background: white; border-radius: 12px; border: 2px solid #e0e7ff; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; position: relative; }
+.ps-title { font-size: 13px; font-weight: 600; color: #4338ca; margin-bottom: 10px; }
+.ps-row { display: flex; gap: 10px; align-items: center; }
+.ps-input-wrap { position: relative; flex: 1; }
+.ps-input { width: 100%; padding: 10px 12px 10px 38px; border: 1px solid #c7d2fe; border-radius: 8px; font-size: 14px; outline: none; background: #f5f3ff; font-family: inherit; transition: all 0.2s; }
+.ps-input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); background: white; }
+.ps-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #818cf8; font-size: 16px; pointer-events: none; }
+.ps-clear-btn { padding: 9px 16px; border: 1px solid #e5e7eb; background: white; border-radius: 8px; font-size: 13px; cursor: pointer; color: #6b7280; }
+.ps-clear-btn:hover { background: #f9fafb; }
+.ps-dropdown { position: absolute; left: 1.5rem; right: 1.5rem; top: calc(100% - 2px); background: white; border: 1.5px solid #c7d2fe; border-top: none; border-radius: 0 0 10px 10px; z-index: 300; box-shadow: 0 8px 24px rgba(99,102,241,0.12); display: none; max-height: 300px; overflow-y: auto; }
+.ps-dropdown-item { padding: 11px 16px; cursor: pointer; border-bottom: 1px solid #f3f4f6; }
+.ps-dropdown-item:last-child { border-bottom: none; border-radius: 0 0 10px 10px; }
+.ps-dropdown-item:hover { background: #eef2ff; }
+.ps-item-name { font-size: 14px; font-weight: 500; }
+.ps-item-meta { font-size: 12px; color: #6b7280; margin-top: 3px; display: flex; gap: 14px; flex-wrap: wrap; }
+.ps-item-hn { font-family: monospace; color: #4338ca; font-weight: 500; }
+.ps-no-result { padding: 16px; font-size: 13px; color: #9ca3af; text-align: center; }
+
+/* EDIT BANNER */
+.edit-banner { background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 10px; padding: 11px 16px; margin-bottom: 1.5rem; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.edit-banner-text { font-size: 13px; color: #92400e; line-height: 1.6; }
+.edit-banner-text strong { font-weight: 600; }
+.btn-cancel-edit { padding: 7px 16px; border: 1px solid #fcd34d; background: white; border-radius: 7px; font-size: 13px; cursor: pointer; color: #92400e; white-space: nowrap; }
+.btn-cancel-edit:hover { background: #fef3c7; }
+
+/* FORM CARDS */
+.form-card { background: white; border-radius: 12px; border: 1px solid #e5e7eb; padding: 1.5rem; margin-bottom: 1.5rem; }
+.section-title { font-size: 15px; font-weight: 600; color: #1a202c; margin-bottom: 1rem; padding-bottom: 8px; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; gap: 8px; }
+.section-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+.section-badge.treatment { background: #eff6ff; color: #1d4ed8; }
+.section-badge.wellness { background: #f0fdf4; color: #15803d; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+@media (max-width: 640px) { .grid-3 { grid-template-columns: 1fr; } }
+.field-label { font-size: 13px; font-weight: 500; color: #374151; margin-bottom: 6px; display: block; }
+.field-input { width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; outline: none; background: white; font-family: inherit; }
+.field-input:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+
+/* ASSESSMENT TABLE */
+.assess-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 4px; }
+.assess-table th { background: #f8fafc; font-size: 12px; font-weight: 600; color: #6b7280; padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+.assess-table td { padding: 12px; border-bottom: 1px solid #f3f4f6; font-size: 14px; vertical-align: middle; }
+.assess-table tr:last-child td { border-bottom: none; }
+.assess-table tr:hover td { background: #fafbfc; }
+.item-num { font-size: 12px; color: #9ca3af; width: 24px; }
+.radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.radio-option { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.radio-option input[type=radio] { accent-color: #1a56db; cursor: pointer; }
+.radio-option span { font-size: 13px; color: #374151; white-space: nowrap; }
+.result-badge { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+.result-correct  { background: #ecfdf5; color: #065f46; }
+.result-incorrect{ background: #fef2f2; color: #dc2626; }
+.result-done     { background: #eff6ff; color: #1d4ed8; }
+.result-notdone  { background: #fffbeb; color: #92400e; }
+.result-na       { background: #f9fafb; color: #6b7280; }
+.notes-area { width: 100%; padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; outline: none; resize: vertical; min-height: 80px; font-family: inherit; }
+.notes-area:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+.submit-row { display: flex; justify-content: flex-end; gap: 12px; margin-top: 1rem; }
+.btn-submit { padding: 10px 28px; background: #1a56db; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.btn-submit:hover { background: #1648c7; }
+.btn-submit.edit-mode { background: #d97706; }
+.btn-submit.edit-mode:hover { background: #b45309; }
+.btn-reset { padding: 10px 20px; background: white; color: #6b7280; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.btn-reset:hover { background: #f9fafb; }
+
+/* DATA TAB */
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+.stat-card { background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem 1.25rem; }
+.stat-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+.stat-value { font-size: 22px; font-weight: 700; }
+.stat-sub { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+.data-controls { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+.search-box { padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; width: 240px; outline: none; font-family: inherit; }
+.search-box:focus { border-color: #1a56db; }
+.data-table-wrap { background: white; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { background: #f8fafc; padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 600; color: #6b7280; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
+.data-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; color: #374151; vertical-align: middle; }
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: #fafbfc; }
+.score-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+.empty-state { text-align: center; padding: 3rem; color: #9ca3af; }
+.detail-row { display: none; }
+.detail-row td { padding: 0 !important; }
+.detail-inner { padding: 12px 16px; background: #f8fafc; border-top: 1px solid #e5e7eb; }
+.detail-item { font-size: 12px; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.detail-item .di-label { color: #6b7280; min-width: 190px; }
+.action-btn { cursor: pointer; font-size: 12px; white-space: nowrap; }
+.expand-btn { color: #1a56db; text-decoration: underline; }
+.edit-row-btn { color: #d97706; padding: 3px 8px; border: 1px solid #fcd34d; border-radius: 5px; background: #fffbeb; }
+.edit-row-btn:hover { background: #fef3c7; }
+.delete-btn { color: #dc2626; }
+.delete-btn:hover { text-decoration: underline; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; right: 24px; color: white; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; z-index: 9999; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN ==================== -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="badge">SiAML</div>
+      <h1>ระบบประเมินผู้ป่วย AML</h1>
+      <p>Siriraj Hospital — Hematology Unit</p>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="กรอก username" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="กรอก password" autocomplete="off">
+    </div>
+    <button class="btn-primary" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="error-msg" id="login-error">Username หรือ Password ไม่ถูกต้อง</div>
+  </div>
+</div>
+
+<!-- ==================== APP ==================== -->
+<div id="app">
+  <div class="header">
+    <div class="header-left">
+      <span class="header-badge">SiAML</span>
+      <span class="header-title">ระบบประเมินผู้ป่วย AML</span>
+    </div>
+    <div class="header-right">
+      <div class="sync-status"><span class="sync-dot" id="sync-dot"></span><span id="sync-label">เชื่อมต่อแล้ว</span></div>
+      <button class="btn-green" onclick="exportExcel()">⬇ Export Excel</button>
+      <button class="btn-logout" onclick="doLogout()">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-form" onclick="switchTab('form')">กรอกข้อมูลใหม่</div>
+    <div class="tab" id="tab-data" onclick="switchTab('data')">ข้อมูลทั้งหมด</div>
+  </div>
+
+  <!-- ===== FORM TAB ===== -->
+  <div id="section-form" class="content">
+
+    <!-- Setup Banner -->
+    <div class="setup-banner" id="setup-banner">
+      <h3>⚙️ ตั้งค่า Google Apps Script URL (ทำครั้งแรกครั้งเดียว)</h3>
+      <div class="setup-url-row">
+        <input class="setup-url-input" id="script-url-input" placeholder="วาง Web App URL จาก Apps Script ที่นี่...">
+        <button class="btn-save-url" onclick="saveScriptUrl()">บันทึก URL</button>
+      </div>
+      <div class="setup-hint">
+        วิธี Deploy: เปิด <b>script.google.com</b> → วาง Code.gs → <b>Deploy → New deployment → Web app</b><br>
+        Execute as: <b>Me</b> &nbsp;|&nbsp; Who has access: <b>Anyone</b> → Deploy → คัดลอก URL มาวางข้างบน
+      </div>
+    </div>
+
+    <!-- Patient Search -->
+    <div class="patient-search-card">
+      <div class="ps-title">🔍 ค้นหาผู้ป่วยที่เคยบันทึกไว้ เพื่อโหลดข้อมูลมาแก้ไขหรือเพิ่มเติม</div>
+      <div class="ps-row">
+        <div class="ps-input-wrap">
+          <span class="ps-icon">⌕</span>
+          <input class="ps-input" id="ps-input"
+            placeholder="พิมพ์ชื่อผู้ป่วย หรือ HN..."
+            autocomplete="off"
+            oninput="onPatientSearch()"
+            onfocus="onPatientSearch()"
+            onblur="setTimeout(hidePsDd, 200)">
+        </div>
+        <button class="ps-clear-btn" onclick="clearPatientSearch()">ล้าง</button>
+      </div>
+      <div class="ps-dropdown" id="ps-dropdown"></div>
+    </div>
+
+    <!-- Edit Banner -->
+    <div class="edit-banner" id="edit-banner">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:18px;">✏️</span>
+        <div class="edit-banner-text">
+          กำลังแก้ไข: <strong id="edit-label">—</strong><br>
+          บันทึกครั้งนี้เมื่อ <strong id="edit-date">—</strong>
+        </div>
+      </div>
+      <button class="btn-cancel-edit" onclick="cancelEdit()">✕ ยกเลิกการแก้ไข</button>
+    </div>
+
+    <!-- Patient Info -->
+    <div class="form-card">
+      <div class="section-title">ข้อมูลผู้ป่วย</div>
+      <div class="grid-3">
+        <div><label class="field-label">ชื่อ – นามสกุล *</label><input class="field-input" id="f_name" placeholder="ชื่อ นามสกุล"></div>
+        <div><label class="field-label">HN *</label><input class="field-input" id="f_hn" placeholder="เลข HN"></div>
+        <div><label class="field-label">วันที่ประเมิน *</label><input class="field-input" type="date" id="f_date"></div>
+      </div>
+    </div>
+
+    <!-- Clinical -->
+    <div class="form-card">
+      <div class="section-title">ด้านการรักษาผู้ป่วย <span class="section-badge treatment">Clinical</span></div>
+      <table class="assess-table">
+        <thead><tr><th style="width:30px">#</th><th>รายการประเมิน</th><th style="width:265px">ผลการประเมิน</th><th style="width:145px">ผลสรุป</th></tr></thead>
+        <tbody id="tbody-t"></tbody>
+      </table>
+    </div>
+
+    <!-- Holistic -->
+    <div class="form-card">
+      <div class="section-title">สุขภาวะด้านอื่นๆ ของผู้ป่วย <span class="section-badge wellness">Holistic Care</span></div>
+      <table class="assess-table">
+        <thead><tr><th style="width:30px">#</th><th>รายการประเมิน</th><th style="width:265px">สถานะ</th><th style="width:145px">ผลสรุป</th></tr></thead>
+        <tbody id="tbody-w"></tbody>
+      </table>
+    </div>
+
+    <!-- Notes -->
+    <div class="form-card">
+      <div class="section-title">หมายเหตุ / Notes</div>
+      <textarea class="notes-area" id="f_notes" placeholder="บันทึกเพิ่มเติม (ถ้ามี)"></textarea>
+    </div>
+
+    <div class="submit-row">
+      <button class="btn-reset" onclick="resetForm()">ล้างข้อมูล</button>
+      <button class="btn-submit" id="btn-submit" onclick="submitForm()">บันทึกข้อมูล</button>
+    </div>
+  </div>
+
+  <!-- ===== DATA TAB ===== -->
+  <div id="section-data" class="content" style="display:none;">
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">จำนวนการบันทึกทั้งหมด</div><div class="stat-value" id="s-total">0</div><div class="stat-sub">entries</div></div>
+      <div class="stat-card"><div class="stat-label">จำนวนผู้ป่วย (HN ไม่ซ้ำ)</div><div class="stat-value" id="s-pts">0</div><div class="stat-sub">patients</div></div>
+      <div class="stat-card"><div class="stat-label">บันทึกล่าสุด</div><div class="stat-value" id="s-last" style="font-size:14px;padding-top:4px;">—</div><div class="stat-sub">วันที่บันทึก</div></div>
+    </div>
+    <div class="data-controls">
+      <input class="search-box" id="search-box" placeholder="ค้นหาชื่อ หรือ HN..." oninput="renderTable()">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span style="font-size:13px;color:#6b7280;" id="count-label"></span>
+        <button class="btn-green" style="font-size:12px;padding:6px 12px;" onclick="loadRecords()">↻ รีเฟรช</button>
+      </div>
+    </div>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>ชื่อ – นามสกุล</th><th>HN</th><th>วันที่ประเมิน</th><th>Clinical (4)</th><th>Holistic (8)</th><th>หมายเหตุ</th><th></th></tr></thead>
+        <tbody id="data-tbody"></tbody>
+      </table>
+      <div class="empty-state" id="empty-state"><div style="font-size:32px;margin-bottom:8px;">📋</div><div>ยังไม่มีข้อมูล — กรุณากรอกแบบประเมินในแท็บ "กรอกข้อมูลใหม่"</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div><div class="loading-text" id="loading-text">กำลังดำเนินการ...</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const T_ITEMS = [
+  "การประเมินพยากรณ์โรค",
+  "ความเหมาะสมของสูตรยาเคมีบำบัด",
+  "การติดตามการรักษาด้วย MRD",
+  "แนวทางการเตรียมปลูกถ่ายไขกระดูก"
+];
+const W_ITEMS = [
+  "แจกหนังสือคู่มือ และ add SiAML Family Line",
+  "การประเมิน Socioeconomic",
+  "Comprehensive palliative assessment",
+  "Quality of life",
+  "การประเมินความเครียด",
+  "การประเมินโภชนาการ",
+  "การประเมินความรู้ก่อนกลับบ้าน",
+  "การประเมินความพึงพอใจผู้ป่วยในก่อนกลับบ้าน"
+];
+
+let records = [];
+let editingId = null;
+let SCRIPT_URL = localStorage.getItem('siaml_script_url') || '';
+
+document.getElementById('f_date').valueAsDate = new Date();
+
+/* ---- AUTH ---- */
+function doLogin() {
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value.trim();
+  if (u === 'SiAML' && p === 'Admin') {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    buildForm(); checkSetup(); loadRecords();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+document.getElementById('username').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+function doLogout() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('username').value = '';
+  document.getElementById('password').value = '';
+  document.getElementById('login-error').style.display = 'none';
+  editingId = null;
+}
+
+/* ---- SETUP ---- */
+function checkSetup() {
+  const b = document.getElementById('setup-banner');
+  if (SCRIPT_URL) { b.style.display = 'none'; document.getElementById('script-url-input').value = SCRIPT_URL; }
+  else b.style.display = 'block';
+}
+function saveScriptUrl() {
+  const url = document.getElementById('script-url-input').value.trim();
+  if (!url.startsWith('https://')) { toast('URL ไม่ถูกต้อง', 'err'); return; }
+  SCRIPT_URL = url; localStorage.setItem('siaml_script_url', url);
+  document.getElementById('setup-banner').style.display = 'none';
+  toast('บันทึก URL เรียบร้อย'); loadRecords();
+}
+
+/* ---- TABS ---- */
+function switchTab(tab) {
+  document.getElementById('section-form').style.display = tab === 'form' ? 'block' : 'none';
+  document.getElementById('section-data').style.display = tab === 'data' ? 'block' : 'none';
+  document.getElementById('tab-form').className = 'tab' + (tab === 'form' ? ' active' : '');
+  document.getElementById('tab-data').className = 'tab' + (tab === 'data' ? ' active' : '');
+  if (tab === 'data') loadRecords();
+}
+
+/* ---- SYNC STATUS ---- */
+function setSyncing(on, txt) {
+  const d = document.getElementById('sync-dot'), l = document.getElementById('sync-label');
+  d.className = 'sync-dot' + (on ? ' syncing' : ''); l.textContent = on ? (txt || 'กำลังซิงค์...') : 'เชื่อมต่อแล้ว';
+}
+function setOffline() {
+  document.getElementById('sync-dot').className = 'sync-dot offline';
+  document.getElementById('sync-label').textContent = 'ไม่มีการเชื่อมต่อ';
+}
+
+/* ---- API ---- */
+async function loadRecords() {
+  if (!SCRIPT_URL) {
+    document.getElementById('empty-state').style.display = 'block'; return;
+  }
+  setSyncing(true, 'กำลังโหลด...');
+  try {
+    const res = await fetch(SCRIPT_URL, { method: 'GET', redirect: 'follow' });
+    const data = await res.json();
+    if (data.success) {
+      records = data.records.map(row => ({
+        id: row['record_id'],
+        name: row['ชื่อ-นามสกุล'], hn: row['HN'], date: row['วันที่ประเมิน'],
+        t: [
+          st(row['[Clinical] การประเมินพยากรณ์โรค'], 't'),
+          st(row['[Clinical] ความเหมาะสมของสูตรยาเคมีบำบัด'], 't'),
+          st(row['[Clinical] การติดตามการรักษาด้วย MRD'], 't'),
+          st(row['[Clinical] แนวทางการเตรียมปลูกถ่ายไขกระดูก'], 't'),
+        ],
+        w: [
+          st(row['[Holistic] แจกหนังสือคู่มือ และ add SiAML Family Line'], 'w'),
+          st(row['[Holistic] การประเมิน Socioeconomic'], 'w'),
+          st(row['[Holistic] Comprehensive palliative assessment'], 'w'),
+          st(row['[Holistic] Quality of life'], 'w'),
+          st(row['[Holistic] การประเมินความเครียด'], 'w'),
+          st(row['[Holistic] การประเมินโภชนาการ'], 'w'),
+          st(row['[Holistic] การประเมินความรู้ก่อนกลับบ้าน'], 'w'),
+          st(row['[Holistic] การประเมินความพึงพอใจผู้ป่วยในก่อนกลับบ้าน'], 'w'),
+        ],
+        notes: row['หมายเหตุ'] || '', ts: row['เวลาบันทึก'] || ''
+      }));
+      setSyncing(false); renderTable(); updateStats();
+    } else throw new Error(data.error);
+  } catch(e) { setOffline(); toast('โหลดข้อมูลไม่สำเร็จ: ' + e.message, 'err'); }
+}
+
+function st(label, type) {
+  if (type === 't') return label==='ถูกต้อง'?'correct':label==='ไม่ถูกต้อง'?'incorrect':label==='ยังไม่ประเมิน'?'na':'';
+  return label==='ทำแล้ว'?'done':label==='ยังไม่ทำ'?'notdone':label==='ไม่ระบุ'?'na':'';
+}
+
+async function apiCall(action, payload) {
+  if (!SCRIPT_URL) { toast('กรุณาตั้งค่า URL ก่อน', 'err'); return null; }
+  setSyncing(true);
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const data = await res.json(); setSyncing(false); return data;
+  } catch(e) { setOffline(); toast('เชื่อมต่อไม่ได้: ' + e.message, 'err'); return null; }
+}
+
+/* ---- PATIENT SEARCH ---- */
+function onPatientSearch() {
+  const q = document.getElementById('ps-input').value.trim().toLowerCase();
+  const dd = document.getElementById('ps-dropdown');
+  if (!q) { dd.style.display = 'none'; return; }
+  const byHN = {};
+  records.forEach(r => {
+    if (r.name.toLowerCase().includes(q) || r.hn.toLowerCase().includes(q)) {
+      if (!byHN[r.hn]) byHN[r.hn] = { latest: r, count: 0 };
+      byHN[r.hn].count++;
+      if ((r.ts || '') > (byHN[r.hn].latest.ts || '')) byHN[r.hn].latest = r;
+    }
+  });
+  const items = Object.values(byHN);
+  if (!items.length) { dd.innerHTML = '<div class="ps-no-result">ไม่พบผู้ป่วยที่ตรงกัน</div>'; dd.style.display = 'block'; return; }
+  dd.innerHTML = items.map(({ latest: r, count }) => `
+    <div class="ps-dropdown-item" onmousedown="loadRecord('${r.id}')">
+      <div class="ps-item-name">${r.name}</div>
+      <div class="ps-item-meta"><span class="ps-item-hn">HN: ${r.hn}</span><span style="color:#059669;">${count} บันทึก</span><span>ล่าสุด ${fmtDate(r.date)}</span></div>
+    </div>`).join('');
+  dd.style.display = 'block';
+}
+function hidePsDd() { document.getElementById('ps-dropdown').style.display = 'none'; }
+function clearPatientSearch() { document.getElementById('ps-input').value = ''; hidePsDd(); if (editingId) cancelEdit(); else resetForm(); }
+
+function loadRecord(id) {
+  const r = records.find(x => String(x.id) === String(id)); if (!r) return;
+  hidePsDd(); editingId = id;
+  document.getElementById('ps-input').value = r.name + '  (HN: ' + r.hn + ')';
+  document.getElementById('f_name').value = r.name;
+  document.getElementById('f_hn').value = r.hn;
+  document.getElementById('f_date').value = r.date;
+  document.getElementById('f_notes').value = r.notes || '';
+  T_ITEMS.forEach((_, i) => {
+    document.querySelectorAll(`input[name=t_${i}]`).forEach(x => x.checked = false);
+    const el = document.querySelector(`input[name=t_${i}][value="${r.t[i] || ''}"]`); if (el) el.checked = true; syncBadge('t', i);
+  });
+  W_ITEMS.forEach((_, i) => {
+    document.querySelectorAll(`input[name=w_${i}]`).forEach(x => x.checked = false);
+    const el = document.querySelector(`input[name=w_${i}][value="${r.w[i] || ''}"]`); if (el) el.checked = true; syncBadge('w', i);
+  });
+  document.getElementById('edit-label').textContent = r.name + ' (HN: ' + r.hn + ')';
+  document.getElementById('edit-date').textContent = fmtDate(r.date);
+  document.getElementById('edit-banner').style.display = 'flex';
+  const btn = document.getElementById('btn-submit'); btn.textContent = 'บันทึกการแก้ไข'; btn.classList.add('edit-mode');
+  setTimeout(() => document.getElementById('f_name').scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+}
+function cancelEdit() {
+  editingId = null; document.getElementById('edit-banner').style.display = 'none';
+  document.getElementById('ps-input').value = '';
+  document.getElementById('btn-submit').textContent = 'บันทึกข้อมูล';
+  document.getElementById('btn-submit').classList.remove('edit-mode'); resetForm();
+}
+
+/* ---- FORM BUILD ---- */
+function buildForm() {
+  buildSection('tbody-t', T_ITEMS, 't', [['correct','✓ ถูกต้อง'],['incorrect','✗ ไม่ถูกต้อง'],['na','— ยังไม่ประเมิน']]);
+  buildSection('tbody-w', W_ITEMS, 'w', [['done','✓ ทำแล้ว'],['notdone','✗ ยังไม่ทำ'],['na','— ไม่ระบุ']]);
+}
+function buildSection(tbodyId, items, prefix, opts) {
+  const tbody = document.getElementById(tbodyId); tbody.innerHTML = '';
+  items.forEach((item, i) => {
+    const tr = document.createElement('tr');
+    const radios = opts.map(([val, label]) => `<label class="radio-option"><input type="radio" name="${prefix}_${i}" value="${val}"><span>${label}</span></label>`).join('');
+    tr.innerHTML = `<td class="item-num">${i+1}</td><td style="color:#374151;">${item}</td><td><div class="radio-group">${radios}</div></td><td id="${prefix}_badge_${i}"><span class="result-badge result-na">—</span></td>`;
+    tbody.appendChild(tr);
+    tr.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', () => syncBadge(prefix, i)));
+  });
+}
+function syncBadge(prefix, i) {
+  const val = document.querySelector(`input[name=${prefix}_${i}]:checked`)?.value;
+  const cell = document.getElementById(`${prefix}_badge_${i}`);
+  const map = prefix === 't'
+    ? { correct:['result-correct','✓ ถูกต้อง'], incorrect:['result-incorrect','✗ ไม่ถูกต้อง'], na:['result-na','— ยังไม่ประเมิน'] }
+    : { done:['result-done','✓ ทำแล้ว'], notdone:['result-notdone','✗ ยังไม่ทำ'], na:['result-na','— ไม่ระบุ'] };
+  const [cls, lbl] = map[val] || ['result-na', '—'];
+  cell.innerHTML = `<span class="result-badge ${cls}">${lbl}</span>`;
+}
+
+/* ---- SAVE ---- */
+async function submitForm() {
+  const name = document.getElementById('f_name').value.trim(), hn = document.getElementById('f_hn').value.trim(), date = document.getElementById('f_date').value;
+  if (!name || !hn || !date) { toast('กรุณากรอกชื่อ HN และวันที่ประเมิน', 'err'); return; }
+  const record = {
+    record_id: editingId || Date.now().toString(), name, hn, date,
+    treatment: T_ITEMS.map((_, i) => document.querySelector(`input[name=t_${i}]:checked`)?.value || ''),
+    wellness:  W_ITEMS.map((_, i) => document.querySelector(`input[name=w_${i}]:checked`)?.value || ''),
+    notes: document.getElementById('f_notes').value.trim(), timestamp: new Date().toISOString()
+  };
+  showLoading(editingId ? 'กำลังบันทึกการแก้ไข...' : 'กำลังบันทึกข้อมูล...');
+  const result = await apiCall(editingId ? 'update' : 'save', { record });
+  hideLoading();
+  if (result && result.success) { toast(editingId ? 'แก้ไขเรียบร้อยแล้ว ✓' : 'บันทึกเรียบร้อยแล้ว ✓'); cancelEdit(); await loadRecords(); }
+  else if (result) toast('เกิดข้อผิดพลาด: ' + (result.error || 'unknown'), 'err');
+}
+function resetForm() {
+  document.getElementById('f_name').value = ''; document.getElementById('f_hn').value = '';
+  document.getElementById('f_date').valueAsDate = new Date(); document.getElementById('f_notes').value = '';
+  document.querySelectorAll('.assess-table input[type=radio]').forEach(r => r.checked = false);
+  T_ITEMS.forEach((_, i) => document.getElementById(`t_badge_${i}`).innerHTML = '<span class="result-badge result-na">—</span>');
+  W_ITEMS.forEach((_, i) => document.getElementById(`w_badge_${i}`).innerHTML = '<span class="result-badge result-na">—</span>');
+}
+
+/* ---- DATA TABLE ---- */
+function updateStats() {
+  document.getElementById('s-total').textContent = records.length;
+  document.getElementById('s-pts').textContent = new Set(records.map(r => r.hn)).size;
+  if (records.length > 0) { const l = records.reduce((a,b)=>((a.ts||'')>(b.ts||'')?a:b)); document.getElementById('s-last').textContent = fmtDate(l.date); }
+}
+function renderTable() {
+  const q = (document.getElementById('search-box')?.value || '').toLowerCase();
+  const filtered = records.filter(r => r.name.toLowerCase().includes(q) || r.hn.toLowerCase().includes(q));
+  document.getElementById('count-label').textContent = `แสดง ${filtered.length} รายการ`;
+  document.getElementById('empty-state').style.display = filtered.length === 0 ? 'block' : 'none';
+  updateStats();
+  const tbody = document.getElementById('data-tbody'); tbody.innerHTML = '';
+  filtered.forEach((r, idx) => {
+    const did = `det_${r.id}`;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:#9ca3af;font-size:12px;">${filtered.length - idx}</td>
+      <td style="font-weight:500;">${r.name}</td>
+      <td style="font-family:monospace;color:#1a56db;">${r.hn}</td>
+      <td>${fmtDate(r.date)}</td>
+      <td><span class="score-pill" style="background:#eff6ff;color:#1d4ed8;">${score(r.t,['correct','incorrect'])} ประเมิน</span></td>
+      <td><span class="score-pill" style="background:#f0fdf4;color:#15803d;">${score(r.w,['done','notdone'])} ทำแล้ว</span></td>
+      <td style="color:#6b7280;font-size:12px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.notes || '—'}</td>
+      <td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="action-btn expand-btn" onclick="toggleDet('${did}')">รายละเอียด</span>
+        <span class="action-btn edit-row-btn" onclick="editFromTable('${r.id}')">✏ แก้ไข</span>
+        <span class="action-btn delete-btn" onclick="delRecord('${r.id}')">ลบ</span>
+      </td>`;
+    tbody.appendChild(tr);
+    const tDet = T_ITEMS.map((item,i)=>`<div class="detail-item"><span class="di-label">${i+1}. ${item}</span>${tBadge(r.t[i])}</div>`).join('');
+    const wDet = W_ITEMS.map((item,i)=>`<div class="detail-item"><span class="di-label">${i+1}. ${item}</span>${wBadge(r.w[i])}</div>`).join('');
+    const dtr = document.createElement('tr'); dtr.className = 'detail-row'; dtr.id = did;
+    dtr.innerHTML = `<td colspan="8"><div class="detail-inner">
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">ด้านการรักษา</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">${tDet}</div>
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:8px;">สุขภาวะด้านอื่นๆ</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">${wDet}</div>
+      ${r.notes ? `<div style="margin-top:10px;font-size:12px;color:#6b7280;">หมายเหตุ: ${r.notes}</div>` : ''}
+    </div></td>`;
+    tbody.appendChild(dtr);
+  });
+}
+function toggleDet(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'table-row' ? 'none' : 'table-row'; }
+function editFromTable(id) { switchTab('form'); setTimeout(() => { loadRecord(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 80); }
+async function delRecord(id) {
+  if (!confirm('ต้องการลบรายการนี้?')) return;
+  showLoading('กำลังลบข้อมูล...');
+  const result = await apiCall('delete', { record_id: id }); hideLoading();
+  if (result && result.success) { toast('ลบเรียบร้อยแล้ว'); if (String(editingId) === String(id)) cancelEdit(); await loadRecords(); }
+  else if (result) toast('ลบไม่สำเร็จ: ' + (result.error || 'unknown'), 'err');
+}
+
+/* ---- EXPORT ---- */
+function exportExcel() {
+  if (!records.length) { toast('ยังไม่มีข้อมูลสำหรับ export', 'err'); return; }
+  const headers = ['ชื่อ-นามสกุล','HN','วันที่ประเมิน',...T_ITEMS.map(x=>`[Clinical] ${x}`),...W_ITEMS.map(x=>`[Holistic] ${x}`),'หมายเหตุ','เวลาบันทึก'];
+  const rows = records.map(r => [r.name,r.hn,r.date,...r.t.map(tLbl),...r.w.map(wLbl),r.notes||'',r.ts?new Date(r.ts).toLocaleString('th-TH'):'']);
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([headers,...rows]);
+  ws['!cols'] = headers.map((h,i) => ({ wch: i<3?20:Math.max(22,h.length) }));
+  XLSX.utils.book_append_sheet(wb, ws, 'AML Assessment');
+  XLSX.writeFile(wb, `SiAML_Assessment_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('Export สำเร็จ ✓');
+}
+
+/* ---- HELPERS ---- */
+function showLoading(t) { document.getElementById('loading-text').textContent = t||'กำลังดำเนินการ...'; document.getElementById('loading-overlay').style.display = 'flex'; }
+function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+function fmtDate(d) { if(!d)return'—'; const[y,m,day]=d.split('-'); const mn=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']; return`${parseInt(day)} ${mn[parseInt(m)-1]} ${parseInt(y)+543}`; }
+function score(arr,vals){return`${arr.filter(v=>vals.includes(v)).length}/${arr.length}`;}
+function tLbl(v){return v==='correct'?'ถูกต้อง':v==='incorrect'?'ไม่ถูกต้อง':v==='na'?'ยังไม่ประเมิน':'—';}
+function wLbl(v){return v==='done'?'ทำแล้ว':v==='notdone'?'ยังไม่ทำ':v==='na'?'ไม่ระบุ':'—';}
+function tBadge(v){const c=v==='correct'?'result-correct':v==='incorrect'?'result-incorrect':'result-na';return`<span class="result-badge ${c}">${tLbl(v)}</span>`;}
+function wBadge(v){const c=v==='done'?'result-done':v==='notdone'?'result-notdone':'result-na';return`<span class="result-badge ${c}">${wLbl(v)}</span>`;}
+function toast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.style.background=type==='err'?'#dc2626':'#065f46';t.style.display='block';setTimeout(()=>t.style.display='none',3500);}
+
+</script>
+</body>
+</html>
